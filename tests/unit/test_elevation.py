@@ -143,6 +143,7 @@ class TestPipe:
         assert first.address.startswith("\\\\.\\pipe\\stayset-")
         assert len(first.key) == 32
 
+    @windows_only
     def test_declined_uac_is_an_error(self) -> None:
         """When Windows does not start the helper, the call says so."""
         helper = PipeHelper(lambda _args: False)
@@ -209,6 +210,12 @@ class TestPipe:
                 replies.append(Wire.receive(connection))
             server.join(timeout=5)
         assert replies == [{"ok": False, "error": "request must be a JSON object"}]
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="named pipes exist")
+    def test_no_named_pipes_is_an_error(self) -> None:
+        """Where named pipes do not exist, the helper reports it cleanly."""
+        with pytest.raises(HelperError, match="Cannot start"):
+            PipeHelper(lambda _args: True).call("doctor")
 
     def test_unreachable_app(self, service: SettingsService) -> None:
         """A helper with no app to talk to exits with an error."""

@@ -314,7 +314,12 @@ class PipeHelper:
         """Listen, launch, and accept the helper's connection."""
         if self._connection is not None:
             return self._connection
-        self._listener = Listener(self._pipe.address, "AF_PIPE", authkey=self._pipe.key)
+        try:
+            self._listener = Listener(
+                self._pipe.address, "AF_PIPE", authkey=self._pipe.key
+            )
+        except (OSError, ValueError) as err:  # ValueError: no named pipes here
+            raise HelperError(f"Cannot start the administrator helper: {err}") from err
         arguments = [
             "helper",
             "--pipe",

@@ -63,7 +63,13 @@ class PowerShellSignatures:
         """Query one batch of paths."""
         # Single-quoted PowerShell strings only need embedded quotes doubled.
         quoted = ",".join("'" + p.replace("'", "''") + "'" for p in paths)
+        # Windows PowerShell started from PowerShell 7 inherits a PSModulePath that
+        # can hide its own Microsoft.PowerShell.Security module; reset it, and make
+        # any error terminating so a failure is never mistaken for "no files".
         script = (
+            "$ErrorActionPreference = 'Stop'; "
+            "$env:PSModulePath = [Environment]::GetEnvironmentVariable("
+            "'PSModulePath', 'Machine'); "
             f"@({quoted}) | Where-Object {{ Test-Path -LiteralPath $_ }} | "
             "ForEach-Object { Get-AuthenticodeSignature -LiteralPath $_ } | "
             "ForEach-Object { [pscustomobject]@{ path = $_.Path; "
