@@ -1,0 +1,9 @@
+{
+  "globs": ["*.md", "docs/**/*.md"],
+  "ignores": [".pytest_cache/**", ".hypothesis/**", ".tmp/**", ".venv*/**", "dist/**", "mutants/**"],
+  "config": {
+    "MD013": {"line_length": 120, "tables": false, "code_blocks": false},
+    // The README header switches the wordmark with the theme.
+    "MD033": {"allowed_elements": ["picture", "source", "img"]}
+  }
+}

@@ -1,0 +1,99 @@
+name: Mutation
+# Mutation testing measures whether the unit tests notice behaviour changes. It runs
+# weekly and on demand, never on pull requests, and reports through issues: a score
+# below the floor opens or updates a `mutation-score` issue, an incomplete run a
+# `mutation-run-failure` issue, and a passing run closes both. Equal to the floor passes.
+on:
+  schedule:
+    - cron: '17 7 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mutation
+  cancel-in-progress: false
+env:
+  # Baseline 2026-11-28: 67.1% (3153 of 4700 killed). Raise the floor as survivors are fixed; never lower it.
+  MUTATION_FLOOR: '66'
+jobs:
+  mutmut:
+    name: mutmut
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      verdict: ${{ steps.score.outputs.verdict }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: '3.14'
+          enable-cache: false
+      - run: uv sync --locked --group mutation
+      # A broken suite is an execution failure, not a low score.
+      - name: Baseline unit suite passes
+        run: uv run pytest tests/unit -q -p no:randomly --no-cov
+      - name: Run mutmut
+        id: run
+        run: |
+          timeout --signal=TERM --kill-after=30s 70m uv run mutmut run --max-children 4
+      - name: Score
+        id: score
+        if: always()
+        env:
+          RUN_OUTCOME: ${{ steps.run.outcome }}
+        run: |
+          mkdir -p mutation-report
+          set +e
+          uv run mutmut results --all true > mutation-report/results.txt
+          uv run python scripts/mutation_score.py --results mutation-report/results.txt \
+            --floor "$MUTATION_FLOOR"
+          code=$?
+          set -e
+          [ "$RUN_OUTCOME" != success ] && code=2
+          case $code in
+            0) echo verdict=pass ;;
+            1) echo verdict=below-floor ;;
+            *) echo verdict=execution-failure ;;
+          esac >> "$GITHUB_OUTPUT"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report
+          path: mutation-report/
+          if-no-files-found: warn
+          retention-days: 30
+
+  alert:
+    name: Open or close alert issues
+    needs: mutmut
+    if: always() && needs.mutmut.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERDICT: ${{ needs.mutmut.outputs.verdict || 'execution-failure' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          raise() {  # label, title: comment on the open issue or create one
+            gh label create "$1" --repo "$GITHUB_REPOSITORY" --color B60205 2>/dev/null || true
+            n=$(gh issue list --repo "$GITHUB_REPOSITORY" --label "$1" --state open --json number --jq '.[0].number')
+            body="$2 on $GITHUB_SHA (floor $MUTATION_FLOOR%). Run: $RUN_URL"
+            if [ -n "$n" ]; then gh issue comment "$n" --repo "$GITHUB_REPOSITORY" --body "$body"
+            else gh issue create --repo "$GITHUB_REPOSITORY" --label "$1" --title "$2" --body "$body"; fi
+          }
+          clear_alert() {
+            for n in $(gh issue list --repo "$GITHUB_REPOSITORY" --label "$1" --state open --json number --jq '.[].number'); do
+              gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Resolved by $RUN_URL"
+            done
+          }
+          case "$VERDICT" in
+            pass) clear_alert mutation-score; clear_alert mutation-run-failure ;;
+            below-floor) clear_alert mutation-run-failure; raise mutation-score "Mutation score below the floor" ;;
+            *) raise mutation-run-failure "Mutation testing did not complete" ;;
+          esac

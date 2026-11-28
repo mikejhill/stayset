@@ -1,0 +1,177 @@
+name: CI
+on:
+  pull_request:
+    # `edited` re-checks the title, which becomes the squash commit and drives releases.
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  title:
+    name: Conventional PR title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      # The title becomes the squash commit, which drives the release notes.
+      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          types: |
+            feat
+            fix
+            perf
+            docs
+            build
+            ci
+            refactor
+            test
+            chore
+            style
+            revert
+          validateSingleCommit: true
+
+  check:
+    # Windows runs the real-registry and real-AppX (read-only) tests; Linux runs the
+    # rest of the suite against fakes and the sandbox.
+    name: Python ${{ matrix.python }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      checks: write
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ['3.12', '3.14']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: false
+      - run: uv sync --locked
+      - name: Install Qt's system libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+      - name: Format, lint, strict types, and tests with coverage
+        run: uv run poe check
+      - name: Publish test report
+        if: always()
+        uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
+        with:
+          report_paths: reports/junit.xml
+          check_name: Tests (Python ${{ matrix.python }} on ${{ matrix.os }})
+          include_passed: false
+          detailed_summary: true
+      - run: uv build
+      - run: uv run twine check --strict dist/*
+      - run: uv run poe verify-dist
+      - name: Smoke-test the built wheel in a clean environment
+        shell: bash
+        run: |
+          uv venv --python "${{ matrix.python }}" "$RUNNER_TEMP/smoke"
+          uv pip install --python "$RUNNER_TEMP/smoke" dist/*.whl
+          export STAYSET_HOME="$RUNNER_TEMP/smoke-home"
+          run() { uv run --no-project --python "$RUNNER_TEMP/smoke" "$@"; }
+          run stayset --version
+          run stayset --backend "sandbox:$RUNNER_TEMP/smoke.json" preset show copilot-plus-ai-off
+          run stayset --backend "sandbox:$RUNNER_TEMP/smoke.json" preset add copilot-plus-ai-off
+          set +e; run stayset --backend "sandbox:$RUNNER_TEMP/smoke.json" doctor --check
+          test $? = 3 || { echo "::error::doctor --check should report drift (exit 3)"; exit 1; }
+
+  docs:
+    name: Docs and workflows lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+      - name: Markdown
+        run: npx --yes markdownlint-cli2@0.24.2
+      - name: Workflows (actionlint and zizmor)
+        run: |
+          uvx --from actionlint-py==1.7.12.25 actionlint
+          uvx zizmor==1.33.1 --offline .github/workflows
+
+  screenshots:
+    name: App screenshots (light and dark)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: '3.14'
+          enable-cache: false
+      - name: Install Qt's system libraries and fonts
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 fonts-dejavu-core
+      - run: uv sync --locked
+      - name: Capture every section in both themes
+        env:
+          STAYSET_SCREENSHOTS: screenshots
+        run: uv run pytest tests/gui/test_screenshots.py -q --no-cov
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: screenshots/
+          if-no-files-found: error
+          retention-days: 14
+
+  coverage:
+    name: Coverage of changed lines
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: '3.14'
+          enable-cache: false
+      - run: uv sync --locked
+      - name: Install Qt's system libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+      - run: uv run poe test
+      - name: Every changed source line is covered
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags origin "$BASE_REF"
+          uv run diff-cover coverage.xml --compare-branch="origin/$BASE_REF" --fail-under=100 \
+            --markdown-report diff-coverage.md
+          cat diff-coverage.md >> "$GITHUB_STEP_SUMMARY"
+
+  passed:
+    name: CI passed
+    if: always()
+    needs: [check, coverage, docs, screenshots, title]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require all checks
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -e 'to_entries | all(.value.result == "success" or .value.result == "skipped")'

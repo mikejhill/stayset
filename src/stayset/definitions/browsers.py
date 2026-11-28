@@ -1,0 +1,223 @@
+"""Browser policies: Microsoft Edge, Google Chrome, Mozilla Firefox.
+
+All three browsers read Group Policy values from the registry at start-up.
+"""
+
+from __future__ import annotations
+
+from stayset.backends.registry import Hive
+from stayset.kinds.registry import RegistryGroup
+from stayset.models import Category, Restart, Risk
+
+EDGE = RegistryGroup(
+    Category.BROWSERS,
+    Hive.HKLM,
+    "SOFTWARE\\Policies\\Microsoft\\Edge",
+    app="Microsoft Edge",
+    restart=Restart.APP,
+    tags=("edge",),
+    references=("https://learn.microsoft.com/deployedge/microsoft-edge-policies",),
+)
+CHROME = RegistryGroup(
+    Category.BROWSERS,
+    Hive.HKLM,
+    "SOFTWARE\\Policies\\Google\\Chrome",
+    app="Google Chrome",
+    restart=Restart.APP,
+    tags=("chrome",),
+    references=("https://chromeenterprise.google/policies/",),
+)
+FIREFOX = RegistryGroup(
+    Category.BROWSERS,
+    Hive.HKLM,
+    "SOFTWARE\\Policies\\Mozilla\\Firefox",
+    app="Mozilla Firefox",
+    restart=Restart.APP,
+    tags=("firefox",),
+    references=("https://mozilla.github.io/policy-templates/",),
+)
+
+SETTINGS = (
+    EDGE.boolean(
+        "edge.startup_boost",
+        "StartupBoostEnabled",
+        "Startup boost",
+        "Keep Edge processes running after sign-in so it opens faster.",
+        recommended=False,
+        tags=("performance",),
+    ),
+    EDGE.boolean(
+        "edge.background_mode",
+        "BackgroundModeEnabled",
+        "Run in background",
+        "Keep Edge and its extensions running after the last window closes.",
+        recommended=False,
+        tags=("performance",),
+    ),
+    EDGE.boolean(
+        "edge.first_run_experience_hidden",
+        "HideFirstRunExperience",
+        "Hide first-run experience",
+        "Skip the first-run welcome and sign-in pages.",
+        recommended=True,
+    ),
+    EDGE.boolean(
+        "edge.recommendations",
+        "ShowRecommendationsEnabled",
+        "Recommendations and promotions",
+        "Show Microsoft feature recommendations and promotional notifications.",
+        recommended=False,
+        tags=("ads", "nag"),
+    ),
+    EDGE.boolean(
+        "edge.shopping_assistant",
+        "EdgeShoppingAssistantEnabled",
+        "Shopping assistant",
+        "Offer coupons and price comparisons while shopping.",
+        recommended=False,
+        tags=("ads",),
+    ),
+    EDGE.boolean(
+        "edge.sidebar",
+        "HubsSidebarEnabled",
+        "Sidebar",
+        "Show the sidebar (Copilot, tools, apps) on the right of the window.",
+        recommended=False,
+    ),
+    EDGE.boolean(
+        "edge.new_tab_content",
+        "NewTabPageContentEnabled",
+        "New tab page news feed",
+        "Show Microsoft news content on the new tab page.",
+        recommended=False,
+        tags=("ads", "news"),
+    ),
+    EDGE.boolean(
+        "edge.personalization_reporting",
+        "PersonalizationReportingEnabled",
+        "Personalization from browsing",
+        "Let Microsoft use browsing history to personalize ads and news.",
+        recommended=False,
+        tags=("privacy",),
+    ),
+    EDGE.choice(
+        "edge.diagnostic_data",
+        "DiagnosticData",
+        "Diagnostic data",
+        "How much usage and crash data Edge sends to Microsoft.",
+        {"off": 0, "required": 1, "optional": 2},
+        recommended="required",
+        tags=("privacy", "telemetry"),
+    ),
+    EDGE.boolean(
+        "edge.password_manager",
+        "PasswordManagerEnabled",
+        "Built-in password manager",
+        "Offer to save passwords in Edge.",
+        tags=("passwords",),
+        details="Turn off if you use a dedicated password manager.",
+    ),
+    EDGE.boolean(
+        "edge.default_browser_prompt",
+        "DefaultBrowserSettingEnabled",
+        "Ask to become default browser",
+        "Let Edge check and prompt to become the default browser.",
+        recommended=False,
+        tags=("nag",),
+    ),
+    EDGE.boolean(
+        "edge.smartscreen",
+        "SmartScreenEnabled",
+        "SmartScreen",
+        "Check sites and downloads against Microsoft's malware lists.",
+        recommended=True,
+        risk=Risk.MEDIUM,
+        tags=("security",),
+    ),
+    EDGE.choice(
+        "edge.tracking_prevention",
+        "TrackingPrevention",
+        "Tracking prevention",
+        "How aggressively Edge blocks trackers.",
+        {"off": 0, "basic": 1, "balanced": 2, "strict": 3},
+        recommended="balanced",
+        tags=("privacy",),
+    ),
+    EDGE.choice(
+        "edge.startup_action",
+        "RestoreOnStartup",
+        "On startup",
+        "What Edge opens when it starts.",
+        {"restore_session": 1, "open_urls": 4, "new_tab": 5},
+        recommended="restore_session",
+    ),
+    EDGE.boolean(
+        "edge.copilot_icon",
+        "Microsoft365CopilotChatIconEnabled",
+        "Copilot toolbar icon",
+        "Show the Microsoft 365 Copilot Chat icon in the toolbar.",
+        recommended=False,
+        tags=("ai",),
+    ),
+    CHROME.boolean(
+        "chrome.background_mode",
+        "BackgroundModeEnabled",
+        "Run in background",
+        "Keep Chrome running after the last window closes.",
+        recommended=False,
+        tags=("performance",),
+    ),
+    CHROME.boolean(
+        "chrome.metrics_reporting",
+        "MetricsReportingEnabled",
+        "Usage statistics",
+        "Send usage statistics and crash reports to Google.",
+        recommended=False,
+        tags=("privacy", "telemetry"),
+    ),
+    CHROME.boolean(
+        "chrome.password_manager",
+        "PasswordManagerEnabled",
+        "Built-in password manager",
+        "Offer to save passwords in Chrome.",
+        tags=("passwords",),
+    ),
+    CHROME.choice(
+        "chrome.browser_signin",
+        "BrowserSignin",
+        "Browser sign-in",
+        "Whether people can sign in to Chrome with a Google account.",
+        {"disabled": 0, "enabled": 1, "forced": 2},
+    ),
+    CHROME.boolean(
+        "chrome.default_browser_prompt",
+        "DefaultBrowserSettingEnabled",
+        "Ask to become default browser",
+        "Let Chrome check and prompt to become the default browser.",
+        recommended=False,
+        tags=("nag",),
+    ),
+    FIREFOX.boolean(
+        "firefox.telemetry_disabled",
+        "DisableTelemetry",
+        "Disable telemetry",
+        "Stop Firefox sending usage data to Mozilla.",
+        recommended=True,
+        tags=("privacy", "telemetry"),
+    ),
+    FIREFOX.boolean(
+        "firefox.pocket_disabled",
+        "DisablePocket",
+        "Disable Pocket",
+        "Remove the Pocket integration.",
+        recommended=True,
+    ),
+    FIREFOX.boolean(
+        "firefox.default_browser_check_disabled",
+        "DontCheckDefaultBrowser",
+        "Skip default browser check",
+        "Do not ask to become the default browser.",
+        recommended=True,
+        tags=("nag",),
+    ),
+)

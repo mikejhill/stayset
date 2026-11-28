@@ -1,0 +1,219 @@
+[project]
+name = "stayset"
+version = "0.1.0"
+description = "Windows settings that stay set: declarative, self-healing, reversible, private."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Mike Hill" }]
+requires-python = ">=3.12"
+dependencies = [
+    "pyside6-essentials>=6.9",
+]
+
+[project.scripts]
+stayset = "stayset.__main__:Application.main"
+# Deprecated aliases from the machine-settings era; see docs/decisions/0001-rename-to-stayset.md.
+machine-settings = "stayset.__main__:Application.legacy_main"
+mset = "stayset.__main__:Application.legacy_main"
+
+[build-system]
+requires = ["uv_build>=0.11.32,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "diff-cover>=11.0.1",
+    "hypothesis>=6.100",
+    "import-linter>=2.3",
+    "poethepoet>=0.49.0",
+    "pytest>=8.4",
+    "pytest-cov>=7.1.0",
+    "pytest-qt>=4.5",
+    "pytest-randomly>=5.1.0",
+    "pytest-timeout>=2.3",
+    "ruff>=0.16",
+    "twine>=6",
+    "ty>=0.0.84",
+]
+# mutmut forks, so it runs on Linux, macOS, or WSL only.
+mutation = ["mutmut>=3.8.0,<4; sys_platform != 'win32'"]
+
+[tool.uv.build-backend]
+# The app's icon ships inside the package.
+source-include = ["src/stayset/gui/assets/**"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+src = ["src", "tests"]
+extend-exclude = ["mutants"]
+
+[tool.ruff.lint]
+select = [
+    "A",     # flake8-builtins: no shadowing builtins
+    "ANN",   # flake8-annotations: every signature annotated, no Any
+    "ARG",   # unused arguments
+    "B",     # flake8-bugbear
+    "BLE",   # no blind except
+    "C4",    # comprehensions
+    "C90",   # mccabe complexity
+    "D",     # pydocstyle: file, class, method docstrings
+    "DTZ",   # timezone-aware datetimes
+    "E",     # pycodestyle errors
+    "ERA",   # no commented-out code
+    "F",     # pyflakes
+    "FA",    # from __future__ import annotations
+    "FBT",   # no boolean positional arguments
+    "G",     # logging format strings
+    "I",     # isort
+    "LOG",   # logging misuse
+    "N",     # pep8-naming
+    "PERF",  # performance anti-patterns
+    "PGH",   # no blanket type: ignore / noqa
+    "PIE",   # misc lints
+    "PL",    # pylint
+    "PT",    # pytest style
+    "PTH",   # pathlib over os.path
+    "RET",   # return statements
+    "RSE",   # raise statements
+    "RUF",   # ruff-specific
+    "S",     # bandit security
+    "SIM",   # simplifications
+    "T20",   # no print()
+    "TID",   # tidy imports
+    "TRY",   # exception handling
+    "UP",    # pyupgrade
+    "W",     # pycodestyle warnings
+]
+ignore = [
+    "D107",    # __init__ docstring: the class docstring covers it
+    "TRY003",  # long messages in raise: context-rich messages are required here
+]
+# TC excluded: moving annotation-only imports into TYPE_CHECKING blocks hurts readability.
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    "S101",     # assert is how pytest works
+    "PLR2004",  # literal expected values are clearer in tests
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.isort]
+known-first-party = ["stayset"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.ty.environment]
+python-version = "3.12"
+python-platform = "win32"  # The tool targets Windows; POSIX paths use getattr guards
+
+[tool.ty.src]
+exclude = ["mutants"]
+
+[tool.ty.rules]
+all = "error"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]  # Shared test doubles in tests/support, imported as `support`
+addopts = ["--strict-markers", "--strict-config", "-ra", "--import-mode=importlib"]
+xfail_strict = true
+timeout = 120
+markers = [
+    "unit: fast, isolated tests of one class",
+    "integration: several real components wired together",
+    "e2e: the installed CLI driven as a subprocess",
+    "ux: user-facing behaviour of the CLI and the app",
+    "gui: the Qt app window, driven offscreen with pytest-qt",
+    "perf: performance budgets",
+    "windows: needs a real Windows machine (skipped elsewhere)",
+]
+
+[tool.coverage.run]
+source = ["stayset"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true
+exclude_also = ["if __name__ == .__main__.:"]
+
+[tool.poe.tasks]
+format = { cmd = "ruff format .", help = "Format code" }
+format-check = { cmd = "ruff format --check .", help = "Check formatting" }
+lint = { sequence = [{ cmd = "ruff check ." }, { cmd = "lint-imports" }], help = "Lint code and the layer boundaries" }
+lint-fix = { cmd = "ruff check . --fix", help = "Lint and auto-fix" }
+typecheck = { cmd = "ty check", help = "Type check (strict)" }
+test = { cmd = "pytest --cov --cov-report=term-missing:skip-covered --cov-report=xml --junitxml=reports/junit.xml", help = "Run tests (random order) with coverage, coverage.xml, and JUnit XML" }
+test-windows = { cmd = "pytest -m windows", help = "Run the real-Windows tests only" }
+screenshots = { cmd = "pytest tests/gui/test_screenshots.py", env = { STAYSET_SCREENSHOTS = "docs/screenshots", QT_QPA_FONTDIR = "C:/Windows/Fonts" }, help = "Regenerate docs/screenshots from the app (Windows)" }
+brand = { cmd = "python scripts/brand_assets.py", help = "Regenerate docs/brand and the app icons from docs/brand/icon.svg (Windows)" }
+mutation = { cmd = "mutmut run --max-children 4", help = "Run mutation testing (Linux, macOS, or WSL; needs --group mutation)" }
+mutation-score = { shell = "mkdir -p mutation-report && mutmut results --all true > mutation-report/results.txt && python scripts/mutation_score.py --results mutation-report/results.txt --floor ${floor}", args = [{ name = "floor", default = "0", help = "Required score in percent" }], help = "Score the last mutation run against a floor" }
+lint-workflows = { shell = "uvx --from actionlint-py==1.7.12.25 actionlint && uvx zizmor==1.33.1 --offline .github/workflows", help = "Lint GitHub Actions workflows (actionlint + zizmor)" }
+verify-dist = { cmd = "python scripts/verify_dist.py", help = "Check dist/ versions, app assets, and entry point" }
+fix = { sequence = ["format", "lint-fix"], help = "Auto-fix formatting and lint" }
+check = { sequence = ["format-check", "lint", "typecheck", "test"], help = "Run every quality gate" }
+
+[tool.mutmut]
+source_paths = ["src/stayset/"]
+# Real-OS adapters and the Qt shell are covered by integration, e2e, and GUI
+# suites; mutants there would only measure those slower suites.
+do_not_mutate = [
+    "src/stayset/__main__.py",
+    "src/stayset/backends/system.py",
+    "src/stayset/gui/*",
+]
+pytest_add_cli_args_test_selection = ["tests/unit/"]
+pytest_add_cli_args = ["-p", "no:randomly", "-p", "no:cacheprovider", "-x", "-q"]
+also_copy = ["scripts/", "tests/"]
+mutate_only_covered_lines = true
+
+[tool.importlinter]
+root_package = "stayset"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Interfaces sit on top: nothing below imports the CLI or the app"
+type = "layers"
+layers = [
+    "stayset.__main__",
+    "stayset.cli | stayset.commands | stayset.gui",
+    "stayset.elevation",
+    "stayset.service",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the app's package loads Qt"
+type = "forbidden"
+source_modules = [
+    "stayset.service",
+    "stayset.engine",
+    "stayset.elevation",
+    "stayset.cli",
+    "stayset.commands",
+    "stayset.backends",
+    "stayset.kinds",
+    "stayset.definitions",
+    "stayset.cleanup",
+    "stayset.shell",
+]
+forbidden_modules = ["PySide6"]
+
+[[tool.importlinter.contracts]]
+name = "Interfaces get OS adapters from the composition root"
+type = "forbidden"
+source_modules = ["stayset.cli", "stayset.commands", "stayset.gui", "stayset.elevation"]
+forbidden_modules = ["stayset.backends", "stayset.context"]
+allow_indirect_imports = true
