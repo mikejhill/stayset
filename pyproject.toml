@@ -1,6 +1,6 @@
 [project]
 name = "stayset"
-version = "0.1.0"
+version = "0.1.1"
 description = "Windows settings that stay set: declarative, self-healing, reversible, private."
 readme = "README.md"
 license = "MIT"

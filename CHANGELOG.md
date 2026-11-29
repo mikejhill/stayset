@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/mikejhill/stayset/compare/v0.1.0...v0.1.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* never crash on output a console cannot encode ([#4](https://github.com/mikejhill/stayset/issues/4)) ([17e152b](https://github.com/mikejhill/stayset/commit/17e152bb1c3a573d681d07dc5310c08ae69da261))
+* read the expected version from package metadata ([#6](https://github.com/mikejhill/stayset/issues/6)) ([71ee313](https://github.com/mikejhill/stayset/commit/71ee313f14d7d38958c8df8a3bc07f4fa8edbf68))
+
 ## [0.1.0](https://github.com/mikejhill/stayset/compare/v0.1.0...v0.1.0) (2026-11-28)
 
 
