@@ -15,6 +15,10 @@
           "type": "toml",
           "path": "uv.lock",
           "jsonpath": "$.package[?(@.name.value=='stayset')].version"
+        },
+        {
+          "type": "generic",
+          "path": "src/stayset/__init__.py"
         }
       ]
     }
