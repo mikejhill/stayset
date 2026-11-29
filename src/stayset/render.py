@@ -109,8 +109,17 @@ class Renderer:
         self._p = palette
 
     def line(self, text: str = "") -> None:
-        """Write one line."""
-        self._out.write(text + "\n")
+        """Write one line; characters the stream cannot encode become ``?``."""
+        try:
+            self._out.write(text + "\n")
+        except UnicodeEncodeError:
+            encoding = getattr(self._out, "encoding", None) or "ascii"
+            safe = text.encode(encoding, "replace").decode(encoding)
+            self._out.write(safe + "\n")
+
+    def symbol(self, state: str) -> str:
+        """The status symbol, degraded for plain terminals."""
+        return self._p.symbol(state)
 
     def announce(self, text: str) -> None:
         """Write one line and flush immediately (for long-running commands)."""

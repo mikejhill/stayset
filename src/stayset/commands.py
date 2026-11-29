@@ -280,10 +280,12 @@ class CommandDispatcher:
             return EXIT_OK
         problems = self._service.validate_config()
         for problem in problems:
-            self._out.line(f"✗ {problem}")
+            self._out.line(f"{self._out.symbol('drifted')} {problem}")
         if problems:
             return EXIT_PROBLEMS
-        self._out.line(f"✓ {self._service.store.path} is valid")
+        self._out.line(
+            f"{self._out.symbol('compliant')} {self._service.store.path} is valid"
+        )
         return EXIT_OK
 
     def handle_schedule(self, command: ScheduleCommand) -> int:
