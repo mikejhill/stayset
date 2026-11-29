@@ -9,6 +9,7 @@ import json
 import re
 import subprocess
 import sys
+from importlib import metadata
 from pathlib import Path
 
 import pytest
@@ -154,8 +155,9 @@ class TestHelp:
         assert "usage:" in result.stdout
 
     def test_version(self, cli_env: dict[str, str]) -> None:
-        """--version prints the package version."""
-        assert Cli.run(cli_env, "--version").stdout.strip() == "0.1.0"
+        """--version prints the installed package version."""
+        expected = metadata.version("stayset")
+        assert Cli.run(cli_env, "--version").stdout.strip() == expected
 
 
 class TestOutput:
