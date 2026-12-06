@@ -28,6 +28,8 @@ jobs:
       github.event_name == 'push' &&
       github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
+    # Holds RELEASE_APP_PRIVATE_KEY; its branch policy releases it only to runs on main.
+    environment: main
     timeout-minutes: 15
     permissions:
       actions: write
@@ -38,19 +40,30 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
+      # Release identity: the owner's release App, so release PR events start every check.
+      - id: app-token
+        if: vars.RELEASE_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
       - id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
       # GITHUB_TOKEN events start no workflows: approve held runs or dispatch each
-      # required workflow on the release PR's head. A RELEASE_PLEASE_TOKEN makes real
+      # required workflow on the release PR's head. The release App token makes real
       # PR events, so nothing is dispatched.
       - name: Run required checks on the release PR
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          PR_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          HAS_APP_TOKEN: ${{ steps.app-token.outputs.token != '' }}
           CREATED_PR: ${{ steps.release.outputs.pr }}
           BASE: ${{ github.event.repository.default_branch }}
         run: |
@@ -67,6 +80,8 @@ jobs:
             GH_TOKEN=$PR_TOKEN gh api -X PUT "repos/$repo/pulls/$number/update-branch" --silent
             sleep 15
           fi
+          # App-opened and App-updated release PRs run their own checks.
+          if [ "$HAS_APP_TOKEN" = true ]; then exit 0; fi
           sha=$(gh api "repos/$repo/pulls/$number" --jq .head.sha)
           for wf in $REQUIRED_WORKFLOWS; do
             started=false
