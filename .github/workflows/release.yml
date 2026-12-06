@@ -63,7 +63,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
-          HAS_APP_TOKEN: ${{ steps.app-token.outputs.token != '' }}
           CREATED_PR: ${{ steps.release.outputs.pr }}
           BASE: ${{ github.event.repository.default_branch }}
         run: |
@@ -80,8 +79,6 @@ jobs:
             GH_TOKEN=$PR_TOKEN gh api -X PUT "repos/$repo/pulls/$number/update-branch" --silent
             sleep 15
           fi
-          # App-opened and App-updated release PRs run their own checks.
-          if [ "$HAS_APP_TOKEN" = true ]; then exit 0; fi
           sha=$(gh api "repos/$repo/pulls/$number" --jq .head.sha)
           for wf in $REQUIRED_WORKFLOWS; do
             started=false

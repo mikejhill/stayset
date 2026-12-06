@@ -36,7 +36,7 @@ These settings live on GitHub, not in this repository. Releases stay off until
 | Setting | Value | Why |
 | --- | --- | --- |
 | Variable `RELEASES_ENABLED` | `true` | Turns on the `release-please` job |
-| Secret `RELEASE_PLEASE_TOKEN` (optional) | Fine-grained token or GitHub App token with contents and pull-request write | Release pull requests then trigger CI themselves; without it, the job dispatches CI and CodeQL for the release branch |
+| Release App | Variable `RELEASE_APP_CLIENT_ID`; secret `RELEASE_APP_PRIVATE_KEY` in the `main` environment, limited to the `main` branch | Release pull requests then trigger CI themselves; without it, the job approves or dispatches CI and CodeQL for the release branch |
 | Ruleset on `main` | Pull request required, required check `CI passed`, squash merge only, linear history | Every change is reviewed and verified |
 | Ruleset on tags `v*` | Update and deletion restricted | A released tag never moves or disappears |
 | Actions setting | Allow GitHub Actions to create and approve pull requests | Release Please must open its pull request |
