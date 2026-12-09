@@ -154,7 +154,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: read
+      # Release Please's release starts as a draft, which only write access can see.
+      # This job checks out and runs nothing from the repository.
+      contents: write
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
       sha: ${{ steps.resolve.outputs.sha }}

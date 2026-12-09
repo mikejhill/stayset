@@ -27,9 +27,11 @@ source needs a new patch release.
 gh workflow run release.yml --ref vX.Y.Z
 ```
 
-A dispatch on a tag runs the `release.yml` stored at that tag, so this recovery
-works only for tags whose `release.yml` has the `tags: ['v*']` trigger. For an
-older tag (`v0.1.0`, `v0.1.1`), ship a new patch release instead.
+A dispatch on a tag runs the `release.yml` stored at that tag. Tags whose
+`release.yml` has the `tags: ['v*']` trigger get the checks above. The older
+tags `v0.1.0` and `v0.1.1`, both fully published, carry the previous workflow,
+which also rebuilds on a tag dispatch but skips the `main` and release checks;
+to change anything about them, ship a new patch release instead.
 
 Version rules while the version is below 1.0.0: a breaking change bumps the
 minor version, and `feat` and `fix` bump the patch version.
