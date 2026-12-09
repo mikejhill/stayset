@@ -56,6 +56,6 @@ is a separate decision for the maintainer.
 - **Bad**: The changelog is generated from commit subjects, so pull request
   titles must be release-note quality; CI enforces the Conventional Commit
   format but not the wording.
-- **Bad**: Without `RELEASE_PLEASE_TOKEN`, the release pull request needs CI
-  dispatched by the workflow, because pushes made with `GITHUB_TOKEN` start no
-  workflows.
+- **Bad**: Releases need the release App, because pushes made with
+  `GITHUB_TOKEN` start no workflows; without the App, the `release-please` job
+  fails.
