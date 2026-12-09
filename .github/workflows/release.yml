@@ -68,6 +68,7 @@ jobs:
       # Keep the release PR's head current with main, so its checks cover what merges.
       # The update is pushed as the release App, so its PR events start every check.
       - name: Bring the release PR up to date
+        id: update
         env:
           GH_TOKEN: ${{ github.token }}
           PR_TOKEN: ${{ steps.app-token.outputs.token }}
@@ -85,12 +86,24 @@ jobs:
           branch=$(gh api "repos/$repo/pulls/$number" --jq .head.ref)
           if [ "$(gh api "repos/$repo/compare/$branch...$GITHUB_SHA" --jq .ahead_by)" != "0" ]; then
             GH_TOKEN=$PR_TOKEN gh api -X PUT "repos/$repo/pulls/$number/update-branch" --silent
+            # The update is asynchronous; wait for it so auto-merge never uses the old head.
+            current=false
+            for _ in $(seq 1 12); do
+              sleep 5
+              if [ "$(gh api "repos/$repo/compare/$branch...$GITHUB_SHA" --jq .ahead_by)" = "0" ]; then
+                current=true; break
+              fi
+            done
+            if [ "$current" = false ]; then
+              echo "::warning::The release PR did not pick up $GITHUB_SHA in time; auto-merge is skipped this run"
+              echo "stale=true" >> "$GITHUB_OUTPUT"
+            fi
           fi
       # Opt-in: the release PR merges itself, as the release App, once its required
       # checks pass. A merge made with GITHUB_TOKEN would not start this workflow, so
       # nothing would build the release.
       - name: Arm auto-merge on the release PR
-        if: vars.RELEASE_AUTO_MERGE == 'true'
+        if: vars.RELEASE_AUTO_MERGE == 'true' && steps.update.outputs.stale != 'true'
         # Optional: a failure here must not fail the job that gates this run's release.
         continue-on-error: true
         env:
