@@ -11,7 +11,7 @@ tags, builds, or uploads by hand. The decision record is
 
 | Step | Workflow job | Result |
 | --- | --- | --- |
-| 1 | `release.yml` / `release-please` | Release Please opens or updates `chore: release X.Y.Z`, bumping `pyproject.toml`, `uv.lock`, `CHANGELOG.md`, and `.release-please-manifest.json`, and starts the required checks on it |
+| 1 | `release.yml` / `release-please` | Release Please opens or updates `chore: release X.Y.Z`, bumping `pyproject.toml`, `uv.lock`, `CHANGELOG.md`, and `.release-please-manifest.json`, as the release App, so its pull request events start the required checks |
 | 2 | Merge the release pull request | Tag `vX.Y.Z` and a draft GitHub Release with generated notes |
 | 3 | `release.yml` / `build` | One wheel and one sdist built from the tag; `twine check`; version, packaged icons, and entry point checked against the tag; the wheel installed in a clean environment and run |
 | 4 | `release.yml` / `github-release` | Build provenance attestation; files attached (never replacing an attached file); the draft release published |
@@ -36,7 +36,7 @@ These settings live on GitHub, not in this repository. Releases stay off until
 | Setting | Value | Why |
 | --- | --- | --- |
 | Variable `RELEASES_ENABLED` | `true` | Turns on the `release-please` job |
-| Release App | Variable `RELEASE_APP_CLIENT_ID`; secret `RELEASE_APP_PRIVATE_KEY` in the `main` environment, limited to the `main` branch | Release pull requests then trigger CI themselves; without it, the job approves or dispatches CI and CodeQL for the release branch |
+| Release App | Variable `RELEASE_APP_CLIENT_ID`; secret `RELEASE_APP_PRIVATE_KEY` in the `main` environment, limited to the `main` branch | Required: release pull requests then trigger CI themselves; without it, the `release-please` job fails with `release App not configured` |
 | Ruleset on `main` | Pull request required, required check `CI passed`, squash merge only, linear history | Every change is reviewed and verified |
 | Ruleset on tags `v*` | Update and deletion restricted | A released tag never moves or disappears |
 | Actions setting | Allow GitHub Actions to create and approve pull requests | Release Please must open its pull request |
