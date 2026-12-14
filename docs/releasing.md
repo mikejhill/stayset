@@ -12,7 +12,7 @@ hand. The decision record is
 
 | Step | Workflow job | Result |
 | --- | --- | --- |
-| 1 | `release.yml` / `release-please` | Release Please opens or updates `chore: release X.Y.Z`, bumping `pyproject.toml`, `uv.lock`, `CHANGELOG.md`, and `.release-please-manifest.json`, as the release App, so its pull request events start the required checks |
+| 1 | `release.yml` / `release-please` (the shared [`mikejhill/workflows` Release Please workflow](https://github.com/mikejhill/workflows#release-pleaseyml), pinned by SHA) | Release Please opens or updates `chore: release X.Y.Z`, bumping `pyproject.toml`, `uv.lock`, `CHANGELOG.md`, and `.release-please-manifest.json`, as the release App, so its pull request events start the required checks; `always-update` refreshes it on every push so auto-merge is re-armed at a validated head |
 | 2 | Merge the release pull request | Tag `vX.Y.Z`, created by the release App, and a draft GitHub Release with generated notes |
 | 3 | `release.yml` / `target` | The tag push starts a run on the tag; it checks that the tag is a `vX.Y.Z` tag on `main` with a GitHub release |
 | 4 | `release.yml` / `build` | One wheel and one sdist built from exactly the tagged commit; `twine check`; version, packaged icons, and entry point checked against the tag; the wheel installed in a clean environment and run |

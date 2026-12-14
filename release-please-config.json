@@ -71,5 +71,6 @@
     }
   ],
   "draft": true,
-  "force-tag-creation": true
+  "force-tag-creation": true,
+  "always-update": true
 }
