@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/mikejhill/stayset/compare/v0.1.1...v0.1.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* build source archives in the pax format ([#18](https://github.com/mikejhill/stayset/issues/18)) ([6189c37](https://github.com/mikejhill/stayset/commit/6189c37857906b94aa6d5ba93909363b375e6389))
+
 ## [0.1.1](https://github.com/mikejhill/stayset/compare/v0.1.0...v0.1.1) (2026-11-29)
 
 
