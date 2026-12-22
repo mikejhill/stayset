@@ -1,7 +1,7 @@
 # Releasing
 
 Releases are automatic. Every merge to `main` with a releasable Conventional
-Commit (`feat`, `fix`, `perf`, `docs`, or a breaking change) updates one open
+Commit (`feat`, `fix`, `perf`, or a breaking change) updates one open
 release pull request maintained by Release Please. Merging that pull request
 tags `vX.Y.Z` as the release App and creates a draft GitHub Release; the App's
 tag push starts the release jobs on the tag. Nobody tags, builds, or uploads by
