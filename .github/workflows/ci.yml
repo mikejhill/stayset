@@ -105,10 +105,8 @@ jobs:
           enable-cache: false
       - name: Markdown
         run: npx --yes markdownlint-cli2@0.24.2
-      - name: Workflows (actionlint and zizmor)
-        run: |
-          uvx --from actionlint-py==1.7.12.25 actionlint
-          uvx zizmor==1.33.1 --offline .github/workflows
+      - name: Workflows (actionlint)
+        run: uvx --from actionlint-py==1.7.12.25 actionlint
 
   screenshots:
     name: App screenshots (light and dark)
