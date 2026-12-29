@@ -45,7 +45,7 @@ These settings live on GitHub, not in this repository. Releases stay off until
 | --- | --- | --- |
 | Variable `RELEASES_ENABLED` | `true` | Turns on the `release-please` job |
 | Release App | Variable `RELEASE_APP_CLIENT_ID`; secret `RELEASE_APP_PRIVATE_KEY` in the `main` environment, limited to the `main` branch | Required: release pull requests then trigger CI themselves; without it, the `release-please` job fails with `release App not configured` |
-| Ruleset on `main` | Pull request required, required check `CI passed`, squash merge only, linear history | Every change is reviewed and verified |
+| Ruleset on `main` | Pull request required, required checks `CI passed` and `security / pass`, squash merge only, linear history | Every change is reviewed and verified |
 | Ruleset on tags `v*` | Update and deletion restricted | A released tag never moves or disappears |
 | Ruleset on tag creation `v*` | Creation restricted; only the release App may bypass | A tag run builds and publishes the tagged commit with the workflow stored there, so only the App may create release tags |
 | Actions setting | Allow GitHub Actions to create and approve pull requests | Release Please must open its pull request |

@@ -283,7 +283,8 @@ with pytest-qt, so they need no display.
 
 | Workflow | Runs | What it does |
 | --- | --- | --- |
-| `ci.yml` | Pull requests, `main`, merge queue | Conventional PR title; `poe check` on Windows and Linux with Python 3.12 and 3.14 and a JUnit report; build, `twine check`, `verify-dist`, and a smoke test of the wheel; markdownlint, actionlint, and zizmor; 100% coverage of changed lines; one `CI passed` check |
+| `ci.yml` | Pull requests, `main`, merge queue | Conventional PR title; `poe check` on Windows and Linux with Python 3.12 and 3.14 and a JUnit report; build, `twine check`, `verify-dist`, and a smoke test of the wheel; markdownlint and actionlint; 100% coverage of changed lines; one `CI passed` check |
+| `security.yml` | Pull requests, `main`, merge queue | Dependency review and a zizmor scan of the workflows; one `security / pass` check |
 | `codeql.yml` | Pull requests, `main`, weekly | CodeQL for Python, JavaScript, and workflows |
 | `mutation.yml` | `main`, weekly, on demand | mutmut with a score floor; never gates a pull request |
 | `release.yml` | `main`, release tags `v*` | On `main`: Release Please; on a release tag: build, verify, attest, attach, publish, optional PyPI ([docs/releasing.md](docs/releasing.md)) |
