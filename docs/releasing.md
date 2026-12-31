@@ -31,7 +31,8 @@ gh workflow run release.yml --ref vX.Y.Z
 ```
 
 A dispatch on a tag runs the `release.yml` stored at that tag. Tags whose
-`release.yml` has the `tags: ['v*']` trigger get the checks above. The older
+`release.yml` has the `tags: ['v*']` trigger get the checks above, except that
+tags without a `require-ci` job don't check CI. The older
 tags `v0.1.0` and `v0.1.1`, both fully published, carry the previous workflow,
 which also rebuilds on a tag dispatch but skips the `main` and release checks;
 to change anything about them, ship a new patch release instead.

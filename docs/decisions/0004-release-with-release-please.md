@@ -29,8 +29,8 @@ format, and the version bump rules.
 - No person tags, writes release notes, or uploads artifacts by hand.
 - The release pipeline matches the sibling repositories, so one set of
   repository settings and one mental model covers all of them.
-- Each release re-runs CI on the exact commit that is tagged before anything
-  is built or published.
+- CI must have passed on the exact commit that is tagged before anything is
+  built or published.
 
 ## Considered Options
 
