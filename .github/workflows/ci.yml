@@ -6,11 +6,14 @@ on:
   push:
     branches: [main]
   merge_group:
+  # Also the release's recovery path: it must run every test job.
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # Each push to main gets its own group: a release waits for its commit's run, so
+  # a later push must not cancel or replace it.
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 jobs:
   title:

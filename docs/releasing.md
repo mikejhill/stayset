@@ -15,13 +15,16 @@ hand. The decision record is
 | 1 | `release.yml` / `release-please` (the shared [`mikejhill/workflows` Release Please workflow](https://github.com/mikejhill/workflows#release-pleaseyml), pinned by SHA) | Release Please opens or updates `chore: release X.Y.Z`, bumping `pyproject.toml`, `uv.lock`, `src/stayset/__init__.py`, `CHANGELOG.md`, and `.release-please-manifest.json`, as the release App, so its pull request events start the required checks; `always-update` has Release Please refresh it on every push, so that with `RELEASE_AUTO_MERGE` the workflow can re-arm auto-merge at the head it validated |
 | 2 | Merge the release pull request | Tag `vX.Y.Z`, created by the release App, and a draft GitHub Release with generated notes |
 | 3 | `release.yml` / `target` | The tag push starts a run on the tag; it checks that the tag is a `vX.Y.Z` tag on `main` with a GitHub release |
-| 4 | `release.yml` / `build` | One wheel and one sdist built from exactly the tagged commit; `twine check`; version, packaged icons, and entry point checked against the tag; the wheel installed in a clean environment and run |
-| 5 | `release.yml` / `github-release` | Build provenance attestation; files attached (never replacing an attached file); the draft release published |
-| 6 | `release.yml` / `pypi` | Upload to PyPI with trusted publishing, only when `PYPI_ENABLED` is `true` |
+| 4 | `release.yml` / `require-ci` | Waits for `main`'s CI run on exactly the tagged commit; nothing is built unless it passed |
+| 5 | `release.yml` / `build` | One wheel and one sdist built from exactly the tagged commit; `twine check`; version, packaged icons, and entry point checked against the tag; the wheel installed in a clean environment and run |
+| 6 | `release.yml` / `github-release` | Build provenance attestation; files attached (never replacing an attached file); the draft release published |
+| 7 | `release.yml` / `pypi` | Upload to PyPI with trusted publishing, only when `PYPI_ENABLED` is `true` |
 
 If a step fails for a transient reason after the tag exists, rerun steps 3 to
-6 from the tag. This never creates a tag or a release; a defect in the tagged
-source needs a new patch release.
+7 from the tag. This never creates a tag or a release; a defect in the tagged
+source needs a new patch release. If step 4 stopped on a flaky CI failure,
+rerun CI's failed jobs first; if the commit has no CI run, start one with
+`gh workflow run ci.yml --ref vX.Y.Z`.
 
 ```powershell
 gh workflow run release.yml --ref vX.Y.Z
