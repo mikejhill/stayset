@@ -29,8 +29,8 @@ format, and the version bump rules.
 - No person tags, writes release notes, or uploads artifacts by hand.
 - The release pipeline matches the sibling repositories, so one set of
   repository settings and one mental model covers all of them.
-- Each release re-runs CI on the exact commit that is tagged before anything
-  is built or published.
+- CI must have passed on the exact commit that is tagged before anything is
+  built or published.
 
 ## Considered Options
 
@@ -51,8 +51,8 @@ is a separate decision for the maintainer.
 ### Consequences
 
 - **Good**: The release pull request shows the next version and changelog
-  before anything is tagged; `release.yml` re-runs CI on the tagged commit and
-  refuses to build if the tag is not the tested commit.
+  before anything is tagged; `release.yml` waits for `main`'s CI run on the tagged
+  commit and refuses to build unless it passed.
 - **Bad**: The changelog is generated from commit subjects, so pull request
   titles must be release-note quality; CI enforces the Conventional Commit
   format but not the wording.
