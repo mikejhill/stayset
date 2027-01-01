@@ -34,7 +34,7 @@ settings like infrastructure as code instead. Its principles are in
 | **Desired state, not tweaks** | The config says what *should* be true. `doctor` converges the machine to it, as often as you like. |
 | **Drift detection** | `doctor --check` shows exactly which settings Windows (or an app) changed back, with no writes. |
 | **Every change is undoable** | Each run is journaled with the exact raw before-state; `undo` restores it losslessly (even values it did not understand). |
-| **One file, many machines** | `extends` a shared baseline (e.g. in OneDrive) and add `machines.<HOSTNAME>` overrides. Edits never touch the shared file. |
+| **One file, many machines** | `includes` a shared baseline (e.g. in OneDrive) and add `machines.<HOSTNAME>` overrides. Edits never touch the shared file. |
 | **Editor-native config** | A JSON Schema is generated beside the config, so VS Code autocompletes ids, documents each setting on hover, and flags typos and bad values. |
 | **Safe sandbox** | `--backend sandbox:FILE` swaps the registry for a JSON file, so you can try everything (or test it) on any OS. |
 | **One contract** | Every setting - registry, Group Policy, app JSON file, or command - implements the same five-part contract, so new settings are added in isolation. |
@@ -91,7 +91,7 @@ Exit codes: `0` healthy, `1` error, `2` usage error, `3` problems remain
 {
   "$schema": "./config.schema.json",
   "version": 1,
-  "extends": ["C:/Users/me/OneDrive/settings/baseline.json"],
+  "includes": ["~/OneDrive/settings/baseline.json"],
   "settings": {
     "explorer.show_file_extensions": true,
     "taskbar.alignment": "left",
@@ -108,7 +108,7 @@ Exit codes: `0` healthy, `1` error, `2` usage error, `3` problems remain
 
 * A value means "make it so"; `null` means "make sure there is **no**
   explicit value" (e.g. remove a policy); leaving an id out means "don't manage".
-* Layers, lowest priority first: each `extends` file, then `settings`, then
+* Layers, lowest priority first: each `includes` file (in order), then `settings`, then
   `machines.<this hostname>`. `stayset config show` prints the result
   and where each value came from.
 

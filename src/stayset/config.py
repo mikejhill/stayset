@@ -22,11 +22,14 @@ APP_DIR = "stayset"
 LEGACY_APP_DIR = "machine-settings"
 HOME_VARIABLE = "STAYSET_HOME"
 LEGACY_HOME_VARIABLE = "MACHINE_SETTINGS_HOME"
+# Former name of "includes": still read, so older files keep working.
+LEGACY_INCLUDES_KEY = "extends"
 TOP_LEVEL_KEYS = frozenset(
     {
         "$schema",
         "version",
-        "extends",
+        "includes",
+        LEGACY_INCLUDES_KEY,
         "settings",
         "machines",
         "custom_settings",
@@ -119,11 +122,12 @@ class ConfigStore:
 
     Layers, lowest priority first:
 
-    1. every file in ``extends`` (recursively; paths relative to the file),
+    1. every file in ``includes``, in order (recursively; paths relative to
+       the file that lists them, ``~`` is the home folder),
     2. the file's own ``settings``,
     3. ``machines.<HOSTNAME>.settings`` (hostname matched case-insensitively).
 
-    Edits only ever touch the main file, never an ``extends`` file, so a
+    Edits only ever touch the main file, never an included file, so a
     shared baseline (say, in a synced folder) stays clean.
     """
 
@@ -204,17 +208,18 @@ class ConfigStore:
     def _layer(
         self, path: Path, hostname: str, out: ResolvedConfig, chain: tuple[Path, ...]
     ) -> None:
-        """Merge one config file (after its ``extends`` parents) into ``out``."""
+        """Merge one config file (after the files it includes) into ``out``."""
         resolved_path = path.resolve()
         if resolved_path in chain:
             cycle = " -> ".join(str(p) for p in (*chain, resolved_path))
-            raise ConfigurationError(f"'extends' loop: {cycle}")
+            raise ConfigurationError(f"'includes' loop: {cycle}")
         document = self._read(path)
-        for parent in self._list(document, "extends", path):
-            parent_path = (path.parent / str(parent)).expanduser()
-            if not parent_path.exists():
-                raise ConfigurationError(f"{path}: extends missing file {parent_path}")
-            self._layer(parent_path, hostname, out, (*chain, resolved_path))
+        for included in self._includes(document, path):
+            included_path = path.parent / Path(str(included)).expanduser()
+            if not included_path.exists():
+                message = f"{path}: includes missing file {included_path}"
+                raise ConfigurationError(message)
+            self._layer(included_path, hostname, out, (*chain, resolved_path))
         out.files.append(path)
         out.custom_settings.extend(self._list(document, "custom_settings", path))
         cleanup = self._dict(document, "cleanup", path)
@@ -225,11 +230,20 @@ class ConfigStore:
                 message = f"{path}: 'backup_dir' must be a folder path"
                 raise ConfigurationError(message)
             out.backup_dirs.append(backup_dir)
-        label = "base" if path == self._path else f"extends {path.name}"
+        label = "base" if path == self._path else f"includes {path.name}"
         self._merge(out, self._dict(document, "settings", path), label)
         machine = self._machine_section(document, hostname, path)
         if machine is not None:
             self._merge(out, machine, f"machine {hostname}")
+
+    def _includes(self, document: JsonObject, path: Path) -> list[object]:
+        """Return the files to include, accepting the key's former name."""
+        if LEGACY_INCLUDES_KEY not in document:
+            return self._list(document, "includes", path)
+        if "includes" in document:
+            message = f"{path}: 'extends' is the old name of 'includes'; keep only one"
+            raise ConfigurationError(message)
+        return self._list(document, LEGACY_INCLUDES_KEY, path)
 
     @staticmethod
     def _merge(out: ResolvedConfig, values: Mapping[str, object], label: str) -> None:
@@ -375,7 +389,13 @@ class ConfigSchema:
             "properties": {
                 "$schema": {"type": "string"},
                 "version": {"const": CONFIG_VERSION},
-                "extends": {"type": "array", "items": {"type": "string"}},
+                "includes": {"type": "array", "items": {"type": "string"}},
+                LEGACY_INCLUDES_KEY: {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "deprecated": True,
+                    "description": "Former name of 'includes'.",
+                },
                 "settings": settings_schema,
                 "machines": {
                     "type": "object",

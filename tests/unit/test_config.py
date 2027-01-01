@@ -94,8 +94,8 @@ class TestConfigStore:
         with pytest.raises(ConfigurationError, match="already exists"):
             store.create()
 
-    def test_layers_extends_base_and_machine(self, tmp_path: Path) -> None:
-        """Layers extends base and machine."""
+    def test_layers_includes_base_and_machine(self, tmp_path: Path) -> None:
+        """Layers includes, base, and machine."""
         Files.write(
             tmp_path / "shared" / "team.json",
             {
@@ -106,7 +106,7 @@ class TestConfigStore:
         Files.write(
             tmp_path / "c.json",
             {
-                "extends": ["shared/team.json"],
+                "includes": ["shared/team.json"],
                 "settings": {"b.b": 2, "c.c": 2},
                 "machines": {
                     "testbox": {"settings": {"c.c": 3}},
@@ -118,23 +118,54 @@ class TestConfigStore:
         resolved = ConfigStore(tmp_path / "c.json").resolve("TESTBOX")
         assert resolved.desired == {"a.a": 1, "b.b": 2, "c.c": 3}
         assert resolved.sources == {
-            "a.a": "extends team.json",
+            "a.a": "includes team.json",
             "b.b": "base",
             "c.c": "machine TESTBOX",
         }
         assert resolved.custom_settings == [{"id": "x"}, {"id": "y"}]
         assert [p.name for p in resolved.files] == ["team.json", "c.json"]
 
-    def test_extends_cycle(self, tmp_path: Path) -> None:
-        """An extends loop raises ConfigurationError."""
-        Files.write(tmp_path / "a.json", {"extends": ["b.json"]})
-        Files.write(tmp_path / "b.json", {"extends": ["a.json"]})
+    def test_includes_expand_the_home_folder(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """An included path may start with ``~``."""
+        home = tmp_path / "home"
+        monkeypatch.setenv("HOME", str(home))
+        monkeypatch.setenv("USERPROFILE", str(home))
+        Files.write(home / "shared.json", {"settings": {"a.a": 1}})
+        Files.write(tmp_path / "c.json", {"includes": ["~/shared.json"]})
+        resolved = ConfigStore(tmp_path / "c.json").resolve("h")
+        assert resolved.desired == {"a.a": 1}
+
+    def test_later_include_wins(self, tmp_path: Path) -> None:
+        """A later included file overrides an earlier one."""
+        Files.write(tmp_path / "one.json", {"settings": {"a.a": 1}})
+        Files.write(tmp_path / "two.json", {"settings": {"a.a": 2}})
+        Files.write(tmp_path / "c.json", {"includes": ["one.json", "two.json"]})
+        assert ConfigStore(tmp_path / "c.json").resolve("h").desired == {"a.a": 2}
+
+    def test_reads_includes_from_the_former_key(self, tmp_path: Path) -> None:
+        """A file that still says ``extends`` keeps working."""
+        Files.write(tmp_path / "shared.json", {"settings": {"a.a": 1}})
+        Files.write(tmp_path / "c.json", {"extends": ["shared.json"]})
+        assert ConfigStore(tmp_path / "c.json").resolve("h").desired == {"a.a": 1}
+
+    def test_rejects_both_include_keys(self, tmp_path: Path) -> None:
+        """Setting the current and the former key together is an error."""
+        Files.write(tmp_path / "c.json", {"includes": [], "extends": []})
+        with pytest.raises(ConfigurationError, match="keep only one"):
+            ConfigStore(tmp_path / "c.json").resolve("h")
+
+    def test_includes_cycle(self, tmp_path: Path) -> None:
+        """An includes loop raises ConfigurationError."""
+        Files.write(tmp_path / "a.json", {"includes": ["b.json"]})
+        Files.write(tmp_path / "b.json", {"includes": ["a.json"]})
         with pytest.raises(ConfigurationError, match="loop"):
             ConfigStore(tmp_path / "a.json").resolve("h")
 
-    def test_extends_missing(self, tmp_path: Path) -> None:
-        """Extending a missing file raises ConfigurationError."""
-        Files.write(tmp_path / "a.json", {"extends": ["nope.json"]})
+    def test_includes_missing(self, tmp_path: Path) -> None:
+        """Including a missing file raises ConfigurationError."""
+        Files.write(tmp_path / "a.json", {"includes": ["nope.json"]})
         with pytest.raises(ConfigurationError, match="missing file"):
             ConfigStore(tmp_path / "a.json").resolve("h")
 
@@ -146,7 +177,7 @@ class TestConfigStore:
             ('{"setings": {}}', "unknown top-level keys \\['setings'\\]"),
             ('{"version": 2}', "unsupported version"),
             ('{"settings": []}', "'settings' must be a JSON object"),
-            ('{"extends": "x"}', "'extends' must be a JSON array"),
+            ('{"includes": "x"}', "'includes' must be a JSON array"),
             ('{"machines": {"h": 1}}', "machines.h must be an object"),
             ('{"machines": {"h": {"settings": 1}}}', "machines.h.settings"),
         ],
