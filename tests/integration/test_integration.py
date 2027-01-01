@@ -125,7 +125,7 @@ class TestSandboxLifecycle:
         service = Harness.sandbox_service(tmp_path, environment)
         service.init()
         document = service.store.document()
-        document["extends"] = [str(shared)]
+        document["includes"] = [str(shared)]
         document["machines"] = {
             "testbox": {"settings": {"taskbar.alignment": "center"}}
         }
