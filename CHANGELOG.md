@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/mikejhill/stayset/compare/v0.1.2...v0.2.0) (2027-01-01)
+
+
+### Features
+
+* name the shared config option includes ([#29](https://github.com/mikejhill/stayset/issues/29)) ([b4a8133](https://github.com/mikejhill/stayset/commit/b4a8133d520c742cfc0fb9f06dfd7b285ca76587))
+
 ## [0.1.2](https://github.com/mikejhill/stayset/compare/v0.1.1...v0.1.2) (2026-12-20)
 
 
